@@ -1,0 +1,1362 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>CRM // TERMINAL</title>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #0a0a0a;
+    --panel: #111111;
+    --panel-2: #161616;
+    --border: #1f1f1f;
+    --border-2: #2a2a2a;
+    --text: #d4d4d4;
+    --muted: #6b7280;
+    --dim: #4b5563;
+    --accent: #00ff88;
+    --accent-dim: #00aa5c;
+    --amber: #fbbf24;
+    --amber-dim: #b45309;
+    --red: #ef4444;
+    --blue: #60a5fa;
+    --font-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: 13px;
+    line-height: 1.5;
+    overflow: hidden;
+  }
+  body {
+    background-image:
+      linear-gradient(rgba(255,255,255,0.015) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,0.015) 1px, transparent 1px);
+    background-size: 32px 32px;
+  }
+
+  /* === LAYOUT === */
+  #app {
+    display: grid;
+    grid-template-columns: 220px 1fr;
+    grid-template-rows: 44px 1fr;
+    height: 100vh;
+  }
+  header {
+    grid-column: 1 / 3;
+    border-bottom: 1px solid var(--border);
+    background: var(--panel);
+    display: flex;
+    align-items: center;
+    padding: 0 16px;
+    gap: 16px;
+  }
+  header .logo {
+    color: var(--accent);
+    font-weight: 700;
+    letter-spacing: 0.1em;
+  }
+  header .status-line {
+    color: var(--muted);
+    font-size: 11px;
+    flex: 1;
+  }
+  header .status-line .ok { color: var(--accent); }
+  header .status-line .err { color: var(--red); }
+  header button.reload {
+    background: transparent;
+    border: 1px solid var(--border-2);
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    padding: 4px 10px;
+    cursor: pointer;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+  header button.reload:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+  header button.reload:disabled { opacity: 0.4; cursor: wait; }
+
+  nav {
+    background: var(--panel);
+    border-right: 1px solid var(--border);
+    padding: 12px 0;
+    overflow-y: auto;
+  }
+  nav .nav-item {
+    display: block;
+    padding: 8px 16px;
+    color: var(--muted);
+    cursor: pointer;
+    border-left: 2px solid transparent;
+    text-transform: uppercase;
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    user-select: none;
+  }
+  nav .nav-item:hover { color: var(--text); background: var(--panel-2); }
+  nav .nav-item.active {
+    color: var(--accent);
+    border-left-color: var(--accent);
+    background: var(--panel-2);
+  }
+  nav .nav-item .num {
+    color: var(--dim);
+    margin-right: 8px;
+  }
+  nav .nav-item.active .num { color: var(--accent-dim); }
+  nav .nav-section {
+    padding: 12px 16px 4px;
+    color: var(--dim);
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.15em;
+  }
+  nav .nav-meta {
+    padding: 4px 16px;
+    color: var(--muted);
+    font-size: 11px;
+  }
+
+  main {
+    overflow: auto;
+    padding: 16px 20px 32px;
+    position: relative;
+  }
+
+  /* === COMMON COMPONENTS === */
+  .view-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 8px;
+    margin-bottom: 16px;
+  }
+  .view-header h2 {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--accent);
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+  }
+  .view-header .meta {
+    color: var(--muted);
+    font-size: 11px;
+  }
+  .view-header h2::before {
+    content: "> ";
+    color: var(--dim);
+  }
+
+  .filter-bar {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .filter-bar label {
+    color: var(--muted);
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    margin-right: 4px;
+  }
+  .filter-bar select,
+  .filter-bar input[type="text"] {
+    background: var(--panel);
+    border: 1px solid var(--border-2);
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    padding: 4px 8px;
+    outline: none;
+  }
+  .filter-bar select:focus,
+  .filter-bar input[type="text"]:focus {
+    border-color: var(--accent);
+  }
+  .filter-bar .pill {
+    background: var(--panel);
+    border: 1px solid var(--border-2);
+    padding: 3px 8px;
+    color: var(--muted);
+    font-size: 11px;
+    cursor: pointer;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+  .filter-bar .pill.active {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .empty {
+    color: var(--muted);
+    padding: 24px;
+    text-align: center;
+    border: 1px dashed var(--border-2);
+  }
+
+  /* === LOADING / ERROR === */
+  #boot {
+    position: fixed;
+    inset: 0;
+    background: var(--bg);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 12px;
+    z-index: 100;
+  }
+  #boot.hidden { display: none; }
+  #boot .blink { color: var(--accent); animation: blink 1s steps(2) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+  #boot .err-box {
+    border: 1px solid var(--red);
+    padding: 16px 20px;
+    max-width: 640px;
+    background: var(--panel);
+  }
+  #boot .err-box h3 {
+    color: var(--red);
+    font-size: 12px;
+    margin-bottom: 8px;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+  }
+  #boot .err-box pre {
+    color: var(--accent);
+    background: var(--bg);
+    padding: 8px;
+    margin: 8px 0;
+    overflow-x: auto;
+    border: 1px solid var(--border);
+    font-size: 12px;
+  }
+  #boot .err-box p { color: var(--muted); margin: 6px 0; font-size: 12px; }
+
+  /* === PIPELINE / KANBAN === */
+  .kanban {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 12px;
+  }
+  .kanban-col {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    min-height: 200px;
+    display: flex;
+    flex-direction: column;
+  }
+  .kanban-col h3 {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--amber);
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--border);
+    background: var(--panel-2);
+    display: flex;
+    justify-content: space-between;
+  }
+  .kanban-col h3 .count {
+    color: var(--muted);
+    font-weight: normal;
+  }
+  .kanban-col .cards {
+    padding: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    overflow-y: auto;
+    flex: 1;
+  }
+  .card {
+    background: var(--panel-2);
+    border: 1px solid var(--border-2);
+    padding: 8px 10px;
+    cursor: pointer;
+    transition: border-color 0.1s;
+  }
+  .card:hover { border-color: var(--accent); }
+  .card .row1 {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 4px;
+  }
+  .card .order-no {
+    color: var(--accent);
+    font-weight: 700;
+    font-size: 12px;
+  }
+  .card .class-tag {
+    color: var(--amber);
+    font-size: 10px;
+    border: 1px solid var(--amber-dim);
+    padding: 0 4px;
+    text-transform: uppercase;
+  }
+  .card .customer {
+    color: var(--text);
+    font-size: 12px;
+    margin-bottom: 4px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .card .meta {
+    color: var(--muted);
+    font-size: 10px;
+    display: flex;
+    justify-content: space-between;
+  }
+  .card .month-strip {
+    display: grid;
+    grid-template-columns: repeat(12, 1fr);
+    gap: 1px;
+    margin-top: 6px;
+    height: 8px;
+  }
+  .card .month-strip .m {
+    background: var(--border);
+    font-size: 0;
+  }
+  .card .month-strip .m.on {
+    background: var(--accent);
+  }
+  .card .holidays {
+    margin-top: 4px;
+    color: var(--amber);
+    font-size: 10px;
+  }
+
+  /* === SIDE PANEL === */
+  #side-panel {
+    position: fixed;
+    right: 0;
+    top: 44px;
+    bottom: 0;
+    width: 420px;
+    background: var(--panel);
+    border-left: 1px solid var(--accent);
+    padding: 16px;
+    overflow-y: auto;
+    transform: translateX(100%);
+    transition: transform 0.15s;
+    z-index: 50;
+    box-shadow: -8px 0 20px rgba(0,0,0,0.5);
+  }
+  #side-panel.open { transform: translateX(0); }
+  #side-panel h3 {
+    color: var(--accent);
+    font-size: 13px;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    margin-bottom: 12px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+  }
+  #side-panel .close {
+    background: transparent;
+    border: 1px solid var(--border-2);
+    color: var(--muted);
+    cursor: pointer;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    padding: 2px 8px;
+  }
+  #side-panel .close:hover { color: var(--accent); border-color: var(--accent); }
+  #side-panel .field {
+    display: grid;
+    grid-template-columns: 140px 1fr;
+    padding: 4px 0;
+    border-bottom: 1px dotted var(--border);
+    font-size: 12px;
+    gap: 8px;
+  }
+  #side-panel .field .k {
+    color: var(--muted);
+    text-transform: uppercase;
+    font-size: 10px;
+    letter-spacing: 0.06em;
+  }
+  #side-panel .field .v {
+    color: var(--text);
+    word-break: break-word;
+  }
+  #side-panel .field .v.empty { color: var(--dim); }
+
+  /* === ANALYTICS === */
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+  .stat-box {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    padding: 12px 14px;
+  }
+  .stat-box .label {
+    color: var(--muted);
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+  }
+  .stat-box .value {
+    color: var(--accent);
+    font-size: 22px;
+    font-weight: 700;
+    margin-top: 4px;
+  }
+  .stat-box .sub {
+    color: var(--dim);
+    font-size: 10px;
+    margin-top: 2px;
+  }
+  .charts-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
+    gap: 12px;
+  }
+  .chart-box {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    padding: 12px;
+  }
+  .chart-box h4 {
+    font-size: 11px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    margin-bottom: 8px;
+  }
+  .chart-box .canvas-wrap {
+    position: relative;
+    height: 240px;
+  }
+
+  /* === MAIL SCHEDULE === */
+  .schedule {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .schedule-month h3 {
+    color: var(--amber);
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    margin-bottom: 8px;
+    padding-bottom: 4px;
+    border-bottom: 1px solid var(--border);
+  }
+  .schedule-week {
+    margin-bottom: 12px;
+  }
+  .schedule-week .week-label {
+    color: var(--muted);
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    padding: 4px 0;
+  }
+  .schedule-row {
+    display: grid;
+    grid-template-columns: 100px 90px 1fr 200px;
+    gap: 12px;
+    padding: 6px 8px;
+    border-bottom: 1px solid var(--border);
+    font-size: 12px;
+    cursor: pointer;
+  }
+  .schedule-row:hover { background: var(--panel-2); }
+  .schedule-row .col-order { color: var(--accent); }
+  .schedule-row .col-class { color: var(--amber); font-size: 10px; text-transform: uppercase; }
+  .schedule-row .col-mailing { color: var(--muted); font-size: 11px; text-align: right; }
+
+  /* === CUSTOMERS TABLE === */
+  .table-wrap {
+    border: 1px solid var(--border);
+    background: var(--panel);
+    overflow-x: auto;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+  }
+  thead th {
+    background: var(--panel-2);
+    color: var(--muted);
+    text-align: left;
+    padding: 8px 10px;
+    font-weight: 600;
+    text-transform: uppercase;
+    font-size: 10px;
+    letter-spacing: 0.08em;
+    border-bottom: 1px solid var(--border);
+    cursor: pointer;
+    user-select: none;
+    white-space: nowrap;
+  }
+  thead th:hover { color: var(--accent); }
+  thead th .sort-ind { color: var(--accent); margin-left: 4px; }
+  tbody tr {
+    border-bottom: 1px solid var(--border);
+    cursor: pointer;
+  }
+  tbody tr:hover { background: var(--panel-2); }
+  tbody td {
+    padding: 6px 10px;
+    color: var(--text);
+    white-space: nowrap;
+    max-width: 240px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  tbody td.num { color: var(--accent); text-align: right; }
+
+  ::-webkit-scrollbar { width: 8px; height: 8px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border-2); }
+  ::-webkit-scrollbar-thumb:hover { background: var(--accent-dim); }
+</style>
+</head>
+<body>
+
+<div id="boot">
+  <div><span class="blink">█</span> <span style="color:var(--muted)">LOADING DATA…</span></div>
+</div>
+
+<div id="app" style="display:none">
+  <header>
+    <span class="logo">CRM//TERMINAL</span>
+    <span class="status-line" id="status-line"></span>
+    <button class="reload" id="reload-btn">↻ RELOAD</button>
+  </header>
+
+  <nav>
+    <div class="nav-section">Views</div>
+    <div class="nav-item active" data-view="pipeline"><span class="num">01</span>Pipeline</div>
+    <div class="nav-item" data-view="analytics"><span class="num">02</span>Analytics</div>
+    <div class="nav-item" data-view="schedule"><span class="num">03</span>Mail Schedule</div>
+    <div class="nav-item" data-view="customers"><span class="num">04</span>Customers</div>
+    <div class="nav-section" style="margin-top:16px">Source</div>
+    <div class="nav-meta" id="nav-source">—</div>
+    <div class="nav-meta" id="nav-counts">—</div>
+  </nav>
+
+  <main id="main"></main>
+</div>
+
+<aside id="side-panel"></aside>
+
+<script>
+/* ===========================================================
+ * CONFIG
+ * =========================================================== */
+const CONFIG = {
+  XLSX_URL: 'crm.xlsx',                 // change to your file name
+  ACTIVE_SHEET_CANDIDATES: ['Active Orders', 'Active', 'Orders', 'Active_Orders'],
+  LOG_SHEET_CANDIDATES: ['Log', 'Order Log', 'Orders Log', 'OrderLog', 'Archive', 'All Orders'],
+  MONTHS_SHORT: ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],
+  MONTHS_LONG: ['January','February','March','April','May','June','July','August','September','October','November','December'],
+  HOLIDAY_NAMES: [
+    "Valentine","Valentine's","Valentines","Easter","Mother","Mother's Day","Mothers Day",
+    "Father","Father's Day","Fathers Day","Memorial","Independence","July 4","4th of July",
+    "Labor","Halloween","Thanksgiving","Christmas","Hanukkah","New Year","New Years","New Year's"
+  ],
+  // tolerant header lookup keys
+  ALIASES: {
+    orderNo:    ['order no','order #','order number','order#','ord no','ord #','po','po#','order id'],
+    customer:   ['customer','customer name','client','client name','account','name'],
+    company:    ['company','company name','business','business name','organization'],
+    cls:        ['class','category','tier','type','order class','product class'],
+    status:     ['status','state','stage','phase'],
+    startWeek:  ['start week','week','starting week','start wk','start','start date'],
+    notes:      ['notes','comments','memo','note'],
+    industry:   ['industry','vertical','sector','market'],
+    email:      ['email','e-mail','email address'],
+    phone:      ['phone','tel','telephone','phone number','mobile'],
+    cost:       ['order cost','cost','revenue','price','total','order total','amount','order amount'],
+    shipping:   ['monthly shipping','shipping','shipping charge','monthly shipping charge','ship','ship cost','shipping cost'],
+    date:       ['date','order date','created','created date','entry date','submitted'],
+  },
+};
+
+/* ===========================================================
+ * STATE
+ * =========================================================== */
+const STATE = {
+  active: [],         // array of normalized order objects
+  log: [],            // array of normalized log objects
+  activeHeaders: [],
+  logHeaders: [],
+  monthCols: [],      // detected month column header names in active sheet
+  holidayCols: [],    // detected holiday column header names in active sheet
+  view: 'pipeline',
+  filters: {
+    pipelineClass: 'ALL',
+    customerSearch: '',
+    customerIndustry: 'ALL',
+    customerClass: 'ALL',
+    customerSort: { key: null, dir: 1 },
+  },
+  charts: {},
+};
+
+/* ===========================================================
+ * DATA LOADING
+ * =========================================================== */
+async function loadData() {
+  showBootLoading();
+  try {
+    const res = await fetch(CONFIG.XLSX_URL, { cache: 'no-store' });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const buf = await res.arrayBuffer();
+    const wb = XLSX.read(buf, { type: 'array', cellDates: true });
+    parseWorkbook(wb);
+    hideBoot();
+    setStatus(`OK • ${STATE.active.length} active • ${STATE.log.length} log • ${new Date().toLocaleTimeString()}`, 'ok');
+    document.getElementById('nav-source').textContent = CONFIG.XLSX_URL;
+    document.getElementById('nav-counts').textContent = `${wb.SheetNames.length} sheets`;
+    render();
+  } catch (err) {
+    showBootError(err);
+  }
+}
+
+function showBootLoading() {
+  const boot = document.getElementById('boot');
+  boot.classList.remove('hidden');
+  boot.innerHTML = `<div><span class="blink">█</span> <span style="color:var(--muted)">LOADING ${CONFIG.XLSX_URL}…</span></div>`;
+}
+
+function showBootError(err) {
+  const boot = document.getElementById('boot');
+  boot.classList.remove('hidden');
+  boot.innerHTML = `
+    <div class="err-box">
+      <h3>// ERR_FETCH_FAILED</h3>
+      <p>Could not load <b style="color:var(--accent)">${CONFIG.XLSX_URL}</b></p>
+      <p style="color:var(--red)">${String(err && err.message || err)}</p>
+      <p>Most likely you opened this file by double-clicking it. Browsers block <code>fetch()</code> on the <code>file://</code> protocol. Serve the directory over HTTP:</p>
+      <pre>cd /path/to/folder
+python3 -m http.server 8000</pre>
+      <p>Then open <a href="http://localhost:8000" style="color:var(--accent)">http://localhost:8000</a></p>
+      <p style="margin-top:12px">If the server is running but the filename is different, edit <code>CONFIG.XLSX_URL</code> at the top of the &lt;script&gt; block in <code>index.html</code>.</p>
+    </div>
+    <button class="reload" onclick="loadData()" style="background:transparent;border:1px solid var(--accent);color:var(--accent);padding:6px 14px;cursor:pointer;font-family:var(--font-mono)">↻ RETRY</button>
+  `;
+}
+
+function hideBoot() {
+  document.getElementById('boot').classList.add('hidden');
+  document.getElementById('app').style.display = 'grid';
+}
+
+function setStatus(msg, kind) {
+  const el = document.getElementById('status-line');
+  el.innerHTML = `<span class="${kind || ''}">${msg}</span>`;
+}
+
+/* ===========================================================
+ * PARSING
+ * =========================================================== */
+function parseWorkbook(wb) {
+  const activeSheetName = pickSheet(wb, CONFIG.ACTIVE_SHEET_CANDIDATES);
+  const logSheetName = pickSheet(wb, CONFIG.LOG_SHEET_CANDIDATES);
+
+  if (activeSheetName) {
+    const ws = wb.Sheets[activeSheetName];
+    const rows = XLSX.utils.sheet_to_json(ws, { defval: null, raw: false, dateNF: 'yyyy-mm-dd' });
+    STATE.activeHeaders = headersOf(ws);
+    detectMonthAndHolidayCols(STATE.activeHeaders);
+    STATE.active = rows.map(r => normalizeOrder(r, STATE.activeHeaders))
+                       .filter(r => hasAnyValue(r));
+  }
+
+  if (logSheetName) {
+    const ws = wb.Sheets[logSheetName];
+    const rows = XLSX.utils.sheet_to_json(ws, { defval: null, raw: false, dateNF: 'yyyy-mm-dd' });
+    STATE.logHeaders = headersOf(ws);
+    STATE.log = rows.map(r => normalizeLog(r, STATE.logHeaders))
+                    .filter(r => hasAnyValue(r));
+  }
+
+  // fallback: if no log sheet, treat active as log too
+  if (!STATE.log.length && STATE.active.length) {
+    STATE.log = STATE.active.map(o => ({ ...o }));
+    STATE.logHeaders = STATE.activeHeaders;
+  }
+}
+
+function pickSheet(wb, candidates) {
+  const names = wb.SheetNames;
+  for (const cand of candidates) {
+    const hit = names.find(n => n.toLowerCase() === cand.toLowerCase());
+    if (hit) return hit;
+  }
+  for (const cand of candidates) {
+    const hit = names.find(n => n.toLowerCase().includes(cand.toLowerCase()));
+    if (hit) return hit;
+  }
+  return null;
+}
+
+function headersOf(ws) {
+  const ref = ws['!ref'];
+  if (!ref) return [];
+  const range = XLSX.utils.decode_range(ref);
+  const headers = [];
+  for (let c = range.s.c; c <= range.e.c; c++) {
+    const cell = ws[XLSX.utils.encode_cell({ r: range.s.r, c })];
+    headers.push(cell ? String(cell.v).trim() : '');
+  }
+  return headers;
+}
+
+function detectMonthAndHolidayCols(headers) {
+  STATE.monthCols = [];
+  STATE.holidayCols = [];
+  for (const h of headers) {
+    if (!h) continue;
+    const lh = h.toLowerCase().trim();
+    const monthMatch = CONFIG.MONTHS_SHORT.some(m => lh === m.toLowerCase()) ||
+                       CONFIG.MONTHS_LONG.some(m => lh === m.toLowerCase());
+    if (monthMatch) {
+      STATE.monthCols.push(h);
+      continue;
+    }
+    if (CONFIG.HOLIDAY_NAMES.some(holiday => lh.includes(holiday.toLowerCase()))) {
+      STATE.holidayCols.push(h);
+    }
+  }
+}
+
+function findKey(row, aliases) {
+  const keys = Object.keys(row);
+  for (const a of aliases) {
+    const hit = keys.find(k => k && k.toLowerCase().trim() === a.toLowerCase());
+    if (hit) return hit;
+  }
+  for (const a of aliases) {
+    const hit = keys.find(k => k && k.toLowerCase().includes(a.toLowerCase()));
+    if (hit) return hit;
+  }
+  return null;
+}
+
+function pick(row, aliasKey) {
+  const k = findKey(row, CONFIG.ALIASES[aliasKey]);
+  return k ? row[k] : null;
+}
+
+function normalizeOrder(row, headers) {
+  const o = {
+    _raw: row,
+    orderNo:   cleanStr(pick(row, 'orderNo')),
+    customer:  cleanStr(pick(row, 'customer') || pick(row, 'company')),
+    cls:       cleanStr(pick(row, 'cls')),
+    status:    cleanStr(pick(row, 'status')) || 'Unspecified',
+    startWeek: cleanStr(pick(row, 'startWeek')),
+    notes:     cleanStr(pick(row, 'notes')),
+    months:    {},
+    holidays:  {},
+  };
+  for (const m of STATE.monthCols) o.months[m] = row[m];
+  for (const h of STATE.holidayCols) o.holidays[h] = row[h];
+  return o;
+}
+
+function normalizeLog(row, headers) {
+  return {
+    _raw: row,
+    orderNo:   cleanStr(pick(row, 'orderNo')),
+    customer:  cleanStr(pick(row, 'customer') || pick(row, 'company')),
+    company:   cleanStr(pick(row, 'company') || pick(row, 'customer')),
+    cls:       cleanStr(pick(row, 'cls')),
+    status:    cleanStr(pick(row, 'status')),
+    industry:  cleanStr(pick(row, 'industry')) || 'Unknown',
+    email:     cleanStr(pick(row, 'email')),
+    phone:     cleanStr(pick(row, 'phone')),
+    cost:      toNumber(pick(row, 'cost')),
+    shipping:  toNumber(pick(row, 'shipping')),
+    date:      toDate(pick(row, 'date')),
+  };
+}
+
+function cleanStr(v) {
+  if (v === null || v === undefined) return '';
+  return String(v).trim();
+}
+function toNumber(v) {
+  if (v === null || v === undefined || v === '') return 0;
+  if (typeof v === 'number') return v;
+  const n = parseFloat(String(v).replace(/[$,\s]/g, ''));
+  return isNaN(n) ? 0 : n;
+}
+function toDate(v) {
+  if (!v) return null;
+  if (v instanceof Date) return isNaN(v) ? null : v;
+  if (typeof v === 'number') {
+    // Excel serial
+    const d = XLSX.SSF.parse_date_code(v);
+    if (!d) return null;
+    return new Date(Date.UTC(d.y, d.m - 1, d.d));
+  }
+  const d = new Date(v);
+  return isNaN(d) ? null : d;
+}
+function hasAnyValue(o) {
+  return o.orderNo || o.customer || o.cls || (o.status && o.status !== 'Unspecified');
+}
+function fmtMoney(n) {
+  if (!n && n !== 0) return '—';
+  return '$' + (Math.round(n * 100) / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+function fmtDate(d) {
+  if (!d) return '—';
+  return d.toISOString().slice(0, 10);
+}
+
+/* ===========================================================
+ * VIEWS / RENDERING
+ * =========================================================== */
+function render() {
+  const main = document.getElementById('main');
+  main.innerHTML = '';
+  // tear down existing charts
+  Object.values(STATE.charts).forEach(c => c && c.destroy());
+  STATE.charts = {};
+
+  switch (STATE.view) {
+    case 'pipeline':  renderPipeline(main); break;
+    case 'analytics': renderAnalytics(main); break;
+    case 'schedule':  renderSchedule(main); break;
+    case 'customers': renderCustomers(main); break;
+  }
+}
+
+/* ---- PIPELINE ---- */
+function renderPipeline(main) {
+  const allClasses = uniqueSorted(STATE.active.map(o => o.cls).filter(Boolean));
+
+  let filtered = STATE.active;
+  if (STATE.filters.pipelineClass !== 'ALL') {
+    filtered = filtered.filter(o => o.cls === STATE.filters.pipelineClass);
+  }
+
+  // group by status
+  const groups = {};
+  for (const o of filtered) {
+    const s = o.status || 'Unspecified';
+    (groups[s] = groups[s] || []).push(o);
+  }
+  const statusOrder = orderStatuses(Object.keys(groups));
+
+  main.innerHTML = `
+    <div class="view-header">
+      <h2>Pipeline</h2>
+      <span class="meta">${filtered.length} of ${STATE.active.length} orders • ${statusOrder.length} statuses</span>
+    </div>
+    <div class="filter-bar">
+      <label>Class:</label>
+      <span class="pill ${STATE.filters.pipelineClass === 'ALL' ? 'active' : ''}" data-pcls="ALL">ALL</span>
+      ${allClasses.map(c => `<span class="pill ${STATE.filters.pipelineClass === c ? 'active' : ''}" data-pcls="${escAttr(c)}">${escHtml(c)}</span>`).join('')}
+    </div>
+    <div class="kanban">
+      ${statusOrder.map(s => `
+        <div class="kanban-col">
+          <h3>${escHtml(s)} <span class="count">${groups[s].length}</span></h3>
+          <div class="cards">
+            ${groups[s].map(cardHtml).join('') || '<div class="empty">empty</div>'}
+          </div>
+        </div>
+      `).join('')}
+    </div>
+  `;
+
+  main.querySelectorAll('[data-pcls]').forEach(el => {
+    el.addEventListener('click', () => {
+      STATE.filters.pipelineClass = el.dataset.pcls;
+      render();
+    });
+  });
+  main.querySelectorAll('.card').forEach(el => {
+    el.addEventListener('click', () => {
+      const idx = parseInt(el.dataset.idx, 10);
+      openSidePanel(STATE.active[idx]);
+    });
+  });
+}
+
+function cardHtml(o) {
+  const idx = STATE.active.indexOf(o);
+  const monthCells = CONFIG.MONTHS_SHORT.map(m => {
+    const matched = STATE.monthCols.find(mc => mc.toLowerCase().startsWith(m.toLowerCase()));
+    const on = matched && hasMark(o.months[matched]);
+    return `<div class="m ${on ? 'on' : ''}" title="${m}${matched ? ': ' + (o.months[matched] || '') : ''}"></div>`;
+  }).join('');
+  const activeHolidays = Object.entries(o.holidays).filter(([k, v]) => hasMark(v)).map(([k]) => k);
+  return `
+    <div class="card" data-idx="${idx}">
+      <div class="row1">
+        <span class="order-no">${escHtml(o.orderNo || '—')}</span>
+        ${o.cls ? `<span class="class-tag">${escHtml(o.cls)}</span>` : ''}
+      </div>
+      <div class="customer">${escHtml(o.customer || '(no customer)')}</div>
+      <div class="meta">
+        <span>WK ${escHtml(o.startWeek || '—')}</span>
+      </div>
+      <div class="month-strip">${monthCells}</div>
+      ${activeHolidays.length ? `<div class="holidays">★ ${escHtml(activeHolidays.join(' / '))}</div>` : ''}
+    </div>
+  `;
+}
+
+function hasMark(v) {
+  if (v === null || v === undefined || v === '') return false;
+  const s = String(v).trim().toLowerCase();
+  if (s === '0' || s === 'no' || s === 'false' || s === '-') return false;
+  return true;
+}
+
+function orderStatuses(arr) {
+  const preferred = ['New','Lead','Quoted','Confirmed','In Production','Production','Printing','Shipped','Mailed','Complete','Completed','Hold','On Hold','Cancelled','Canceled'];
+  const lc = arr.map(s => s.toLowerCase());
+  const inOrder = preferred.filter(p => lc.includes(p.toLowerCase()))
+                           .map(p => arr[lc.indexOf(p.toLowerCase())]);
+  const rest = arr.filter(s => !preferred.some(p => p.toLowerCase() === s.toLowerCase())).sort();
+  return [...inOrder, ...rest];
+}
+
+/* ---- ANALYTICS ---- */
+function renderAnalytics(main) {
+  const log = STATE.log;
+  const totalOrders = log.length;
+  const totalRevenue = log.reduce((a, b) => a + (b.cost || 0), 0);
+  const totalShipping = log.reduce((a, b) => a + (b.shipping || 0), 0);
+  const avgOrder = totalOrders ? totalRevenue / totalOrders : 0;
+
+  // by industry
+  const indMap = {};
+  for (const r of log) {
+    const k = r.industry || 'Unknown';
+    indMap[k] = (indMap[k] || 0) + (r.cost || 0);
+  }
+  const indEntries = Object.entries(indMap).sort((a, b) => b[1] - a[1]).slice(0, 12);
+
+  // by class
+  const clsMap = {};
+  for (const r of log) {
+    const k = r.cls || 'Unspecified';
+    clsMap[k] = (clsMap[k] || 0) + 1;
+  }
+  const clsEntries = Object.entries(clsMap).sort((a, b) => b[1] - a[1]);
+
+  // over time (by month)
+  const dateRows = log.filter(r => r.date);
+  const timeMap = {};
+  for (const r of dateRows) {
+    const k = r.date.toISOString().slice(0, 7);
+    timeMap[k] = (timeMap[k] || 0) + 1;
+  }
+  const timeKeys = Object.keys(timeMap).sort();
+
+  main.innerHTML = `
+    <div class="view-header">
+      <h2>Analytics</h2>
+      <span class="meta">source: log • ${log.length} records</span>
+    </div>
+    <div class="stats-grid">
+      <div class="stat-box"><div class="label">Total Orders</div><div class="value">${totalOrders.toLocaleString()}</div></div>
+      <div class="stat-box"><div class="label">Total Revenue</div><div class="value">${fmtMoney(totalRevenue)}</div><div class="sub">avg ${fmtMoney(avgOrder)}/order</div></div>
+      <div class="stat-box"><div class="label">Total Monthly Shipping</div><div class="value">${fmtMoney(totalShipping)}</div></div>
+      <div class="stat-box"><div class="label">Industries</div><div class="value">${Object.keys(indMap).length}</div></div>
+    </div>
+    <div class="charts-grid">
+      <div class="chart-box">
+        <h4>Revenue by Industry</h4>
+        <div class="canvas-wrap"><canvas id="ch-industry"></canvas></div>
+      </div>
+      <div class="chart-box">
+        <h4>Orders by Class</h4>
+        <div class="canvas-wrap"><canvas id="ch-class"></canvas></div>
+      </div>
+      <div class="chart-box" style="grid-column: 1 / -1">
+        <h4>Orders Over Time ${timeKeys.length ? '' : '<span style="color:var(--dim)">(no date column found)</span>'}</h4>
+        <div class="canvas-wrap"><canvas id="ch-time"></canvas></div>
+      </div>
+    </div>
+  `;
+
+  const baseOpts = chartBaseOptions();
+  STATE.charts.industry = new Chart(document.getElementById('ch-industry'), {
+    type: 'bar',
+    data: {
+      labels: indEntries.map(([k]) => k),
+      datasets: [{
+        data: indEntries.map(([, v]) => v),
+        backgroundColor: 'rgba(0,255,136,0.2)',
+        borderColor: '#00ff88',
+        borderWidth: 1,
+      }]
+    },
+    options: { ...baseOpts, indexAxis: 'y' }
+  });
+  STATE.charts.cls = new Chart(document.getElementById('ch-class'), {
+    type: 'bar',
+    data: {
+      labels: clsEntries.map(([k]) => k),
+      datasets: [{
+        data: clsEntries.map(([, v]) => v),
+        backgroundColor: 'rgba(251,191,36,0.2)',
+        borderColor: '#fbbf24',
+        borderWidth: 1,
+      }]
+    },
+    options: baseOpts
+  });
+  if (timeKeys.length) {
+    STATE.charts.time = new Chart(document.getElementById('ch-time'), {
+      type: 'line',
+      data: {
+        labels: timeKeys,
+        datasets: [{
+          data: timeKeys.map(k => timeMap[k]),
+          borderColor: '#00ff88',
+          backgroundColor: 'transparent',
+          borderWidth: 1.5,
+          pointRadius: 2,
+          pointBackgroundColor: '#00ff88',
+          tension: 0,
+        }]
+      },
+      options: baseOpts
+    });
+  }
+}
+
+function chartBaseOptions() {
+  const grid = '#1f1f1f';
+  const tick = '#6b7280';
+  return {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: { legend: { display: false } },
+    scales: {
+      x: { grid: { color: grid, drawBorder: false }, ticks: { color: tick, font: { family: 'JetBrains Mono, monospace', size: 10 } } },
+      y: { grid: { color: grid, drawBorder: false }, ticks: { color: tick, font: { family: 'JetBrains Mono, monospace', size: 10 } } },
+    }
+  };
+}
+
+/* ---- MAIL SCHEDULE ---- */
+function renderSchedule(main) {
+  const now = new Date();
+  const curMonth = now.getMonth();   // 0-indexed
+  const nextMonth = (curMonth + 1) % 12;
+
+  const targets = [curMonth, nextMonth];
+  const sections = targets.map(mi => {
+    const monthShort = CONFIG.MONTHS_SHORT[mi];
+    const monthLong = CONFIG.MONTHS_LONG[mi];
+    const monthCol = STATE.monthCols.find(mc => {
+      const lc = mc.toLowerCase();
+      return lc.startsWith(monthShort.toLowerCase()) || lc.startsWith(monthLong.toLowerCase());
+    });
+
+    // gather rows scheduled for this month: month-column hit OR holiday-column hit (if holiday name suggests this month)
+    const items = [];
+    for (const o of STATE.active) {
+      const reasons = [];
+      if (monthCol && hasMark(o.months[monthCol])) reasons.push(monthCol);
+      for (const [hcol, val] of Object.entries(o.holidays)) {
+        if (hasMark(val) && holidayBelongsToMonth(hcol, mi)) reasons.push(hcol);
+      }
+      if (reasons.length) {
+        items.push({ order: o, reasons, week: parseWeek(o.startWeek) });
+      }
+    }
+    // group by week
+    const byWeek = {};
+    for (const it of items) {
+      const wk = it.week || '—';
+      (byWeek[wk] = byWeek[wk] || []).push(it);
+    }
+    const weekKeys = Object.keys(byWeek).sort((a, b) => {
+      const na = a === '—' ? 999 : parseInt(a, 10);
+      const nb = b === '—' ? 999 : parseInt(b, 10);
+      return na - nb;
+    });
+
+    return { monthLong, items, byWeek, weekKeys };
+  });
+
+  const totalItems = sections.reduce((a, s) => a + s.items.length, 0);
+
+  main.innerHTML = `
+    <div class="view-header">
+      <h2>Mail Schedule</h2>
+      <span class="meta">${CONFIG.MONTHS_LONG[curMonth]} → ${CONFIG.MONTHS_LONG[nextMonth]} • ${totalItems} mailings</span>
+    </div>
+    <div class="schedule">
+      ${sections.map(s => `
+        <div class="schedule-month">
+          <h3>${s.monthLong} <span style="color:var(--dim);font-weight:normal">${s.items.length} mailings</span></h3>
+          ${s.weekKeys.length ? s.weekKeys.map(wk => `
+            <div class="schedule-week">
+              <div class="week-label">— Week ${wk} —</div>
+              ${s.byWeek[wk].map(it => {
+                const idx = STATE.active.indexOf(it.order);
+                return `
+                <div class="schedule-row" data-idx="${idx}">
+                  <div class="col-order">${escHtml(it.order.orderNo || '—')}</div>
+                  <div class="col-class">${escHtml(it.order.cls || '')}</div>
+                  <div class="col-cust">${escHtml(it.order.customer || '(no customer)')}</div>
+                  <div class="col-mailing">${escHtml(it.reasons.join(' / '))}</div>
+                </div>`;
+              }).join('')}
+            </div>
+          `).join('') : '<div class="empty">no mailings scheduled</div>'}
+        </div>
+      `).join('')}
+    </div>
+  `;
+
+  main.querySelectorAll('.schedule-row').forEach(el => {
+    el.addEventListener('click', () => openSidePanel(STATE.active[parseInt(el.dataset.idx, 10)]));
+  });
+}
+
+function parseWeek(v) {
+  if (!v) return null;
+  if (typeof v === 'number') return v;
+  const m = String(v).match(/\d+/);
+  return m ? parseInt(m[0], 10) : null;
+}
+
+function holidayBelongsToMonth(holidayCol, monthIdx) {
+  const h = holidayCol.toLowerCase();
+  const map = {
+    "new year": 0, "valentine": 1, "easter": 3, "mother": 4, "memorial": 4,
+    "father": 5, "independence": 6, "july 4": 6, "4th of july": 6,
+    "labor": 8, "halloween": 9, "thanksgiving": 10,
+    "christmas": 11, "hanukkah": 11
+  };
+  for (const [k, mi] of Object.entries(map)) {
+    if (h.includes(k) && mi === monthIdx) return true;
+  }
+  return false;
+}
+
+/* ---- CUSTOMERS ---- */
+function renderCustomers(main) {
+  const f = STATE.filters;
+  const allInd = uniqueSorted(STATE.log.map(r => r.industry).filter(Boolean));
+  const allCls = uniqueSorted(STATE.log.map(r => r.cls).filter(Boolean));
+
+  let rows = STATE.log;
+  if (f.customerSearch) {
+    const q = f.customerSearch.toLowerCase();
+    rows = rows.filter(r =>
+      (r.customer || '').toLowerCase().includes(q) ||
+      (r.company || '').toLowerCase().includes(q) ||
+      (r.email || '').toLowerCase().includes(q) ||
+      (r.orderNo || '').toLowerCase().includes(q)
+    );
+  }
+  if (f.customerIndustry !== 'ALL') rows = rows.filter(r => r.industry === f.customerIndustry);
+  if (f.customerClass !== 'ALL') rows = rows.filter(r => r.cls === f.customerClass);
+
+  if (f.customerSort.key) {
+    const k = f.customerSort.key;
+    const dir = f.customerSort.dir;
+    rows = [...rows].sort((a, b) => {
+      let av = a[k], bv = b[k];
+      if (av instanceof Date) av = av.getTime();
+      if (bv instanceof Date) bv = bv.getTime();
+      if (typeof av === 'string') av = av.toLowerCase();
+      if (typeof bv === 'string') bv = bv.toLowerCase();
+      if (av == null) av = '';
+      if (bv == null) bv = '';
+      return av < bv ? -dir : av > bv ? dir : 0;
+    });
+  }
+
+  const cols = [
+    { k: 'orderNo',  label: 'Order' },
+    { k: 'customer', label: 'Customer' },
+    { k: 'company',  label: 'Company' },
+    { k: 'industry', label: 'Industry' },
+    { k: 'cls',      label: 'Class' },
+    { k: 'cost',     label: 'Cost', num: true },
+    { k: 'shipping', label: 'Shipping', num: true },
+    { k: 'email',    label: 'Email' },
+    { k: 'phone',    label: 'Phone' },
+    { k: 'date',     label: 'Date' },
+  ];
+
+  main.innerHTML = `
+    <div class="view-header">
+      <h2>Customers</h2>
+      <span class="meta">${rows.length} of ${STATE.log.length} records</span>
+    </div>
+    <div class="filter-bar">
+      <label>Search:</label>
+      <input type="text" id="cust-search" value="${escAttr(f.customerSearch)}" placeholder="customer / company / email / order #" style="min-width:280px">
+      <label style="margin-left:12px">Industry:</label>
+      <select id="cust-ind">
+        <option value="ALL">ALL</option>
+        ${allInd.map(i => `<option value="${escAttr(i)}" ${i === f.customerIndustry ? 'selected' : ''}>${escHtml(i)}</option>`).join('')}
+      </select>
+      <label style="margin-left:12px">Class:</label>
+      <select id="cust-cls">
+        <option value="ALL">ALL</option>
+        ${allCls.map(i => `<option value="${escAttr(i)}" ${i === f.customerClass ? 'selected' : ''}>${escHtml(i)}</option>`).join('')}
+      </select>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr>
+          ${cols.map(c => {
+            const ind = (f.customerSort.key === c.k) ? `<span class="sort-ind">${f.customerSort.dir > 0 ? '▲' : '▼'}</span>` : '';
+            return `<th data-sort="${c.k}">${c.label}${ind}</th>`;
+          }).join('')}
+        </tr></thead>
+        <tbody>
+          ${rows.map((r, i) => `
+            <tr data-idx="${STATE.log.indexOf(r)}">
+              ${cols.map(c => {
+                let v = r[c.k];
+                if (c.num) v = fmtMoney(v || 0);
+                else if (v instanceof Date) v = fmtDate(v);
+                else if (v == null || v === '') v = '—';
+                return `<td class="${c.num ? 'num' : ''}">${escHtml(String(v))}</td>`;
+              }).join('')}
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+      ${rows.length ? '' : '<div class="empty">no records match filters</div>'}
+    </div>
+  `;
+
+  // events
+  main.querySelector('#cust-search').addEventListener('input', e => {
+    STATE.filters.customerSearch = e.target.value;
+    renderCustomers(main);
+  });
+  main.querySelector('#cust-ind').addEventListener('change', e => {
+    STATE.filters.customerIndustry = e.target.value;
+    renderCustomers(main);
+  });
+  main.querySelector('#cust-cls').addEventListener('change', e => {
+    STATE.filters.customerClass = e.target.value;
+    renderCustomers(main);
+  });
+  main.querySelectorAll('thead th').forEach(th => {
+    th.addEventListener('click', () => {
+      const k = th.dataset.sort;
+      if (STATE.filters.customerSort.key === k) {
+        STATE.filters.customerSort.dir *= -1;
+      } else {
+        STATE.filters.customerSort = { key: k, dir: 1 };
+      }
+      renderCustomers(main);
+    });
+  });
+  main.querySelectorAll('tbody tr').forEach(tr => {
+    tr.addEventListener('click', () => {
+      openSidePanel(STATE.log[parseInt(tr.dataset.idx, 10)], 'log');
+    });
+  });
+}
+
+/* ---- SIDE PANEL ---- */
+function openSidePanel(record, kind) {
+  if (!record) return;
+  const sp = document.getElementById('side-panel');
+  const headers = kind === 'log' ? STATE.logHeaders : STATE.activeHeaders;
+  const raw = record._raw || {};
+  const title = record.orderNo || record.customer || 'Detail';
+
+  const rows = headers
+    .filter(h => h)
+    .map(h => {
+      let v = raw[h];
+      if (v instanceof Date) v = fmtDate(v);
+      const empty = v === null || v === undefined || v === '';
+      return `
+        <div class="field">
+          <div class="k">${escHtml(h)}</div>
+          <div class="v ${empty ? 'empty' : ''}">${empty ? '∅' : escHtml(String(v))}</div>
+        </div>`;
+    }).join('');
+
+  sp.innerHTML = `
+    <h3>${escHtml(title)} <button class="close" id="sp-close">CLOSE ✕</button></h3>
+    ${rows || '<div class="empty">no data</div>'}
+  `;
+  sp.classList.add('open');
+  document.getElementById('sp-close').addEventListener('click', closeSidePanel);
+}
+function closeSidePanel() {
+  document.getElementById('side-panel').classList.remove('open');
+}
+
+/* ===========================================================
+ * UTIL
+ * =========================================================== */
+function uniqueSorted(arr) {
+  return [...new Set(arr)].sort((a, b) => String(a).localeCompare(String(b)));
+}
+function escHtml(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+}
+function escAttr(s) { return escHtml(s); }
+
+/* ===========================================================
+ * EVENTS
+ * =========================================================== */
+document.addEventListener('DOMContentLoaded', () => {
+  document.querySelectorAll('nav .nav-item').forEach(el => {
+    el.addEventListener('click', () => {
+      document.querySelectorAll('nav .nav-item').forEach(n => n.classList.remove('active'));
+      el.classList.add('active');
+      STATE.view = el.dataset.view;
+      closeSidePanel();
+      render();
+    });
+  });
+  document.getElementById('reload-btn').addEventListener('click', async () => {
+    const btn = document.getElementById('reload-btn');
+    btn.disabled = true;
+    setStatus('reloading…', '');
+    await loadData();
+    btn.disabled = false;
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') closeSidePanel();
+  });
+  loadData();
+});
+</script>
+</body>
+</html>
