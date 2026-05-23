@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no"
+    />
+    <meta name="theme-color" content="#0b0f14" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <title>Jump Run Separation Timer</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <main class="app">
+      <header class="topbar">
+        <h1>JUMP&nbsp;RUN</h1>
+        <span class="subtitle">Separation Timer</span>
+      </header>
+
+      <!-- Ground speed -->
+      <section class="card speed-card" aria-live="polite">
+        <div class="label">GROUND SPEED</div>
+        <div class="readout">
+          <span id="speedKnots" class="big">--</span>
+          <span class="unit">kt</span>
+        </div>
+        <div id="speedDetail" class="detail">GPS off</div>
+      </section>
+
+      <!-- Required separation time (headline) -->
+      <section class="card sep-card" aria-live="polite">
+        <div class="label">SEPARATION TIME</div>
+        <div class="readout">
+          <span id="sepSeconds" class="big huge">--</span>
+          <span class="unit">s</span>
+        </div>
+        <div id="sepDetail" class="detail">for 1000 ft</div>
+      </section>
+
+      <!-- Target distance control -->
+      <section class="card control-card">
+        <label class="label" for="distInput">TARGET SEPARATION</label>
+        <div class="dist-row">
+          <button id="distMinus" class="step" aria-label="Decrease distance">−</button>
+          <div class="dist-input-wrap">
+            <input
+              id="distInput"
+              type="number"
+              inputmode="numeric"
+              min="100"
+              max="6000"
+              step="100"
+              value="1000"
+            />
+            <span class="unit small">ft</span>
+          </div>
+          <button id="distPlus" class="step" aria-label="Increase distance">+</button>
+        </div>
+        <div class="presets">
+          <button class="preset" data-ft="800">800</button>
+          <button class="preset is-active" data-ft="1000">1000</button>
+          <button class="preset" data-ft="1500">1500</button>
+          <button class="preset" data-ft="2000">2000</button>
+        </div>
+      </section>
+
+      <!-- Count timer -->
+      <section class="card timer-card" id="timerCard">
+        <div class="label">COUNT BETWEEN GROUPS</div>
+        <div class="timer-readout">
+          <span id="timerValue" class="big huge">0.0</span>
+          <span class="unit">s</span>
+        </div>
+        <div id="timerTarget" class="detail">target -- s</div>
+        <div class="timer-buttons">
+          <button id="countBtn" class="primary" disabled>COUNT</button>
+          <button id="resetBtn" class="ghost">RESET</button>
+        </div>
+        <div class="toggle-row">
+          <label class="toggle">
+            <input type="checkbox" id="tickToggle" checked />
+            <span>Tick each second</span>
+          </label>
+        </div>
+      </section>
+
+      <!-- GPS control -->
+      <section class="gps-control">
+        <button id="gpsBtn" class="gps-btn">START GPS</button>
+        <div id="status" class="status">Press START GPS, then point your phone along jump run.</div>
+      </section>
+
+      <!-- Help -->
+      <details class="help">
+        <summary>How this works</summary>
+        <div class="help-body">
+          <p>
+            Separation between groups is a distance <em>over the ground</em>. Your GPS reports
+            <strong>ground speed</strong> — how fast the aircraft actually moves across the earth,
+            which already accounts for the upper winds.
+          </p>
+          <p class="formula">seconds = target&nbsp;feet ÷ ground&nbsp;speed&nbsp;(ft/s)</p>
+          <p>
+            Into a strong headwind your ground speed drops, so you need <strong>more</strong> seconds
+            between groups for the same separation. Down-wind jump runs need fewer.
+          </p>
+          <p>
+            Press <strong>COUNT</strong> as the previous group leaves. The timer ticks each second
+            and signals (beep, vibrate, green flash) when you have enough separation to exit.
+          </p>
+          <p class="warn">
+            Aid only. Confirm separation visually and follow your DZ&rsquo;s rules, S&amp;TA, and the
+            green light. Do not stare at your phone in the door.
+          </p>
+        </div>
+      </details>
+    </main>
+
+    <!-- Full-screen GO flash overlay -->
+    <div id="goFlash" class="go-flash" aria-hidden="true">CLEAR&nbsp;·&nbsp;GO</div>
+
+    <script src="app.js"></script>
+  </body>
+</html>
