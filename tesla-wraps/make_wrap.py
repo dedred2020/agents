@@ -8,7 +8,7 @@ Clips your art to the template's panel shapes and enforces Tesla's rules:
 PNG, 512-1024 px, <= 1 MB, filename alnum/_/-/space, <= 30 chars.
 """
 import argparse, io, os, re, sys
-from PIL import Image, ImageOps
+from PIL import Image, ImageOps, ImageFilter
 
 def hexrgb(h):
     h = h.strip().lstrip('#'); return tuple(int(h[i:i+2], 16) for i in (0, 2, 4))
@@ -31,6 +31,7 @@ def main():
     ap.add_argument('--image'); ap.add_argument('--gradient', default='#ff0080,#7a00ff,#00c8ff')
     ap.add_argument('--keep-lines', action='store_true', help='keep black panel outlines')
     ap.add_argument('--outdir', default='Wraps')
+    ap.add_argument('--close-gaps', action='store_true', help='fill hairline gaps inside panels of the mask')
     a = ap.parse_args()
 
     if not re.fullmatch(r'[A-Za-z0-9_\- ]{1,30}', a.name):
@@ -40,7 +41,10 @@ def main():
     art = (ImageOps.fit(Image.open(a.image).convert('RGB'), tpl.size, Image.LANCZOS)
            if a.image else gradient(tpl.size, a.gradient.split(',')))
     out = art.convert('RGBA')
-    out.putalpha(tpl.getchannel('A'))           # clip to panel shapes
+    mask = tpl.getchannel('A')
+    if a.close_gaps:  # fill hairline gaps (e.g. when using an example wrap as the mask)
+        mask = mask.filter(ImageFilter.MaxFilter(5)).filter(ImageFilter.MinFilter(5))
+    out.putalpha(mask)                           # clip to panel shapes
     if a.keep_lines:
         lines = tpl.convert('L').point(lambda v: 255 if v < 80 else 0)
         out.paste((0, 0, 0, 255), mask=Image.composite(lines, Image.new('L', tpl.size), tpl.getchannel('A')))
