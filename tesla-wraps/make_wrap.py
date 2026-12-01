@@ -45,6 +45,7 @@ def main():
     if a.close_gaps:  # fill hairline gaps (e.g. when using an example wrap as the mask)
         mask = mask.filter(ImageFilter.MaxFilter(5)).filter(ImageFilter.MinFilter(5))
     out.putalpha(mask)                           # clip to panel shapes
+    out = Image.composite(out, Image.new('RGBA', tpl.size, (255, 255, 255, 0)), mask.point(lambda v: 255 if v else 0))
     if a.keep_lines:
         lines = tpl.convert('L').point(lambda v: 255 if v < 80 else 0)
         out.paste((0, 0, 0, 255), mask=Image.composite(lines, Image.new('L', tpl.size), tpl.getchannel('A')))
