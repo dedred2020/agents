@@ -9,6 +9,7 @@ from PIL import Image, ImageDraw, ImageFilter, ImageChops
 
 ap = argparse.ArgumentParser()
 ap.add_argument('out'); ap.add_argument('--size', default='1024x1024'); ap.add_argument('--seed', type=int, default=3)
+ap.add_argument('--glitch', type=int, default=26, help='number of glitch bars')
 a = ap.parse_args()
 W, H = map(int, a.size.lower().split('x')); rnd = random.Random(a.seed)
 DARK = ['#1a0640', '#240a55', '#2e0d6b', '#3a1286']
@@ -71,11 +72,11 @@ glow = glow.filter(ImageFilter.GaussianBlur(9*S))
 img = ImageChops.add(base, glow.point(lambda v: v*0.55))
 
 # 6) glitch bars: shifted horizontal slices + neon scanlines
-for _ in range(26):
+for _ in range(a.glitch):
     y = rnd.randrange(0, H2); h = rnd.randint(3, 22)*S; dx = rnd.randint(-60, 60)*S
     band = img.crop((0, y, W2, min(H2, y+h))); img.paste(band, (dx, y))
 dd = ImageDraw.Draw(img)
-for _ in range(14):
+for _ in range(a.glitch // 2):
     y = rnd.randrange(0, H2); x = rnd.uniform(0, W2*0.7)
     dd.rectangle([x, y, x + rnd.uniform(60, 400)*S, y + rnd.choice([1, 2, 3])*S], fill=rnd.choice(NEON))
 
